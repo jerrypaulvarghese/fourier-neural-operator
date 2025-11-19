@@ -4,7 +4,8 @@ This repository contains the code for the paper:
 - [(FNO) Fourier Neural Operator for Parametric Partial Differential Equations](https://arxiv.org/abs/2010.08895)
 
 In this work, we formulate a new neural operator by parameterizing the integral kernel directly in Fourier space, allowing for an expressive and efficient architecture. 
-We perform experiments on Burgers' equation, Darcy flow, and the Navier-Stokes equation (including the turbulent regime). 
+We perform experiments on Burgers' equation, Darcy flow, and the Navier-Stokes equation (including the turbulent regime).
+In addition to the problems discussed in the paper, this repository now includes a fully synthetic 2D crystal-plasticity example that demonstrates how to adapt the Fourier Neural Operator to new physics with custom datasets.
 Our Fourier neural operator shows state-of-the-art performance compared to existing neural network methodologies and it is up to three orders of magnitude faster compared to traditional PDE solvers.
 
 It follows from the previous works:
@@ -29,6 +30,7 @@ which uses a recurrent structure to propagates in time.
 which takes the 2D spatial + 1D temporal equation directly as a 3D problem
 - The lowrank methods are similar. These scripts are the Lowrank neural operators for the corresponding settings.
 - `data_generation` are the conventional solvers we used to generate the datasets for the Burgers equation, Darcy flow, and Navier-Stokes equation.
+- `crystal_plasticity/` contains a synthetic dataset generator, PyTorch dataset utilities, and a dedicated training script for data-driven crystal-plasticity experiments.
 
 ## Datasets
 We provide the Burgers equation, Darcy flow, and Navier-Stokes equation datasets we used in the paper. 
@@ -44,6 +46,32 @@ meaning it has 1000 training samples on a grid of 8192.
 meaning it has 5000 training samples on a grid of (64, 64) with 50 time steps.
 
 We also provide the data generation scripts at `data_generation`.
+
+### Synthetic crystal-plasticity workflow
+
+The `crystal_plasticity` directory demonstrates how to build an end-to-end data-driven pipeline for von Mises stress prediction starting from Euler orientations, boundary conditions (Dirichlet + Neumann), and per-grain elastic properties. The example ships with a synthetic data generator so it runs out-of-the-box. Use the helper below to confirm that PyTorch is installed before launching the workflow:
+
+```bash
+python -m crystal_plasticity.check_environment --min-version 1.8.0
+```
+
+1. **Generate data** (optional – the training script will also trigger this step if the dataset is missing):
+
+   ```bash
+   python -m crystal_plasticity.generate_synthetic_cp_data \
+       --output crystal_plasticity/data/synthetic_cp_dataset.pt \
+       --samples 512 --grid 64 64 --seed 0
+   ```
+
+2. **Train the Fourier Neural Operator** on the synthetic dataset:
+
+   ```bash
+   python -m crystal_plasticity.train_cp_fno \
+       --dataset crystal_plasticity/data/synthetic_cp_dataset.pt \
+       --epochs 20 --batch-size 16 --modes 12 --width 32
+   ```
+
+The dataset stores inputs with seven channels (three Euler angles, Dirichlet and Neumann boundary maps, and two elasticity parameters) over a uniform 2D grid, while the output is the corresponding von Mises stress field. The training script handles normalization, data splits, checkpointing, and can regenerate the dataset with the `--regenerate` flag for rapid experimentation.
 
 ## Models
 Here are the pre-trained models. It can be evaluated using _eval.py_ or _super_resolution.py_.
